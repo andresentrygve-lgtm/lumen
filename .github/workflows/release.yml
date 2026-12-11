@@ -1,11 +1,12 @@
 # Bygger Windows-installasjonsprogrammet og publiserer det som en GitHub-release.
 # Lumen-appene som er installert, finner den nye versjonen selv og oppdaterer seg.
-# Start: push en tag som matcher versjonen i package.json, f.eks. v0.4.1
+# Start: øk «version» i package.json og push til main. Finnes versjonen fra før, hoppes bygget over.
 name: Bygg og publiser Lumen
 
 on:
   push:
-    tags: ['v*']
+    branches: [main]
+    paths: ['package.json', '.github/workflows/release.yml']
   workflow_dispatch:
 
 permissions:
@@ -22,21 +23,29 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Sjekk at taggen matcher versjonen
-        if: startsWith(github.ref, 'refs/tags/')
+      - name: Finnes denne versjonen allerede?
+        id: check
         shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           v="v$(node -p "require('./package.json').version")"
-          if [ "$v" != "${GITHUB_REF_NAME}" ]; then echo "Taggen ${GITHUB_REF_NAME} matcher ikke package.json ($v)"; exit 1; fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          if gh release view "$v" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Versjon $v er allerede publisert – ingenting å gjøre."; echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
 
-      - run: npm ci
+      - if: steps.check.outputs.skip != 'true'
+        run: npm ci
 
       - name: Bygg og publiser
+        if: steps.check.outputs.skip != 'true'
         run: npx electron-builder --win --x64 --publish always
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - uses: actions/upload-artifact@v4
+        if: steps.check.outputs.skip != 'true'
         with:
           name: Lumen-Setup
           path: dist/Lumen-Setup-*.exe

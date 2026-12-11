@@ -114,8 +114,8 @@ Tips for jevnest mulig avspilling:
 
 ### Slik lager du en ny versjon
 1. Øk `version` i `package.json`, for eksempel fra 0.4.0 til 0.4.1.
-2. Commit, og push en tag med samme nummer: `git tag v0.4.1 && git push --tags`.
-3. GitHub Actions bygger Windows-installasjonsprogrammet og publiserer det under Releases. Alle som har Lumen installert, får oppdateringen av seg selv.
+2. Commit og push til `main`.
+3. GitHub Actions ser at versjonen er ny. Den bygger Windows-installasjonsprogrammet og publiserer det under Releases med taggen `v0.4.1`. Alle som har Lumen installert, får oppdateringen av seg selv.
 
 ## Merknader
 
