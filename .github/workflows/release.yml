@@ -1,0 +1,42 @@
+# Bygger Windows-installasjonsprogrammet og publiserer det som en GitHub-release.
+# Lumen-appene som er installert, finner den nye versjonen selv og oppdaterer seg.
+# Start: push en tag som matcher versjonen i package.json, f.eks. v0.4.1
+name: Bygg og publiser Lumen
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Sjekk at taggen matcher versjonen
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        run: |
+          v="v$(node -p "require('./package.json').version")"
+          if [ "$v" != "${GITHUB_REF_NAME}" ]; then echo "Taggen ${GITHUB_REF_NAME} matcher ikke package.json ($v)"; exit 1; fi
+
+      - run: npm ci
+
+      - name: Bygg og publiser
+        run: npx electron-builder --win --x64 --publish always
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Lumen-Setup
+          path: dist/Lumen-Setup-*.exe

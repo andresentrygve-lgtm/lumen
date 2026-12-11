@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<title>Lumen</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/web/common/theme.css">
+<link rel="stylesheet" href="/web/control/control.css">
+</head>
+<body>
+<div id="app">
+  <header class="topbar">
+    <button class="brand" id="btnAbout" title="Om Lumen – versjon og oppdateringer"><span class="logo"></span><span>Lumen</span><span class="beta" id="betaTag" hidden>BETA</span><span class="ver" id="verTag"></span><span class="upd" id="updTag" hidden></span></button>
+    <div class="proj">
+      <input id="projName" spellcheck="false" title="Prosjektnavn">
+      <span id="saveState" class="save-state"></span>
+    </div>
+    <button class="pill feedback" id="btnFeedback" title="Fant du en feil, eller har du et ønske?"><i data-i="chat"></i>Tilbakemelding</button>
+    <div class="spacer"></div>
+    <div class="seg" id="calib" title="Kalibrering – vises på prosjektoren">
+      <button data-val="off">Innhold</button>
+      <button data-val="grid">Rutenett</button>
+      <button data-val="white">Hvit</button>
+      <button data-val="outline">Kontur</button>
+    </div>
+    <div class="group">
+      <button class="icon-btn" id="undo" title="Angre (⌘Z)"></button>
+      <button class="icon-btn" id="redo" title="Gjør om (⇧⌘Z)"></button>
+    </div>
+    <div class="group">
+      <button class="pill" id="btnProject"><i data-i="folder"></i>Prosjekt</button>
+      <button class="pill" id="btnOutput"><i data-i="display"></i>Utgang <span class="dot" id="outDot"></span></button>
+      <button class="pill" id="btnAudio"><i data-i="mic"></i>Lyd <span class="meter-mini"><span id="meterMini"></span></span></button>
+      <button class="pill" id="btnMobile"><i data-i="phone"></i>Mobil <span class="badge" id="mobileCount"></span></button>
+    </div>
+    <label class="bright" title="Master-lysstyrke"><i data-i="sun"></i><input type="range" id="brightness" min="0" max="1" step="0.01"></label>
+    <span class="fps" id="fps">– fps</span>
+    <button id="blackout" class="blackout" title="Blackout (⌘B)"><span class="bo-dot"></span>BLACKOUT</button>
+  </header>
+
+  <aside class="left panel">
+    <section class="sec">
+      <div class="sec-head"><h3>Flater</h3>
+        <div class="add-row">
+          <button class="chip" data-add="quad" title="Firkant med perspektiv"><i data-i="quad"></i>Firkant</button>
+          <button class="chip" data-add="poly" title="Fri polygon"><i data-i="poly"></i>Polygon</button>
+          <button class="chip" data-add="mesh" title="Mesh-warp for buede flater"><i data-i="mesh"></i>Mesh</button>
+        </div>
+      </div>
+      <ul class="layers" id="layers"></ul>
+    </section>
+    <section class="sec grow">
+      <div class="sec-head"><h3>Media</h3>
+        <label class="chip"><i data-i="plus"></i>Legg til<input type="file" id="fileInput" multiple accept=".jpg,.jpeg,.png,.webp,.gif,.mp4,.mov,.m4v,.webm" hidden></label>
+      </div>
+      <div class="media-grid" id="media"></div>
+      <div class="drop-hint">Dra bilder og video hit – eller rett på en flate</div>
+    </section>
+  </aside>
+
+  <main class="stage" id="stage">
+    <canvas id="gl"></canvas>
+    <canvas id="ov"></canvas>
+    <div class="stage-tools glass">
+      <button class="tool" id="snap" title="Snapping (hold Alt for å slå av midlertidig)"><i data-i="magnet"></i>Snap</button>
+      <span class="sep"></span>
+      <button class="tool" id="zoomOut" title="Zoom ut">−</button>
+      <span class="zoom-val" id="zoomVal">100%</span>
+      <button class="tool" id="zoomIn" title="Zoom inn">+</button>
+      <button class="tool" id="zoomFit" title="Tilpass">Tilpass</button>
+    </div>
+    <div class="stage-hint glass" id="hint"></div>
+    <div class="empty-state" id="empty">
+      <h1>Lumen</h1>
+      <p>Legg til en flate for å begynne å mappe.</p>
+      <div class="row"><button class="primary" data-add="quad">Ny firkant</button><button class="ghost" data-add="mesh">Ny mesh</button></div>
+    </div>
+  </main>
+
+  <aside class="right panel" id="inspector"></aside>
+
+  <footer class="cues panel">
+    <div class="cue-head">
+      <h3>Cues</h3>
+      <label class="fade-def" title="Standard overgangstid">Overgang <input type="number" id="defFade" min="0" max="30" step="0.5"> s</label>
+    </div>
+    <div class="cue-list" id="cues"></div>
+    <div class="cue-go">
+      <button class="ghost" id="cuePrev" title="Forrige cue">‹</button>
+      <button class="go" id="cueGo" title="Neste cue (mellomrom)">GO <span>›</span></button>
+      <button class="ghost" id="cueSave" title="Lagre nåværende oppsett som cue"><i data-i="plus"></i>Lagre cue</button>
+    </div>
+  </footer>
+</div>
+<div id="pop" class="pop glass" hidden></div>
+<div id="toasts"></div>
+<div id="drop" hidden><div>Slipp for å legge til media</div></div>
+<div id="conn" class="conn" hidden>Kobler til Lumen-kjernen…</div>
+<script type="module" src="/web/control/control.js"></script>
+</body>
+</html>
