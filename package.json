@@ -1,7 +1,7 @@
 {
   "name": "lumen",
   "productName": "Lumen",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "Lumen – projeksjonsmapping for konserter",
   "type": "module",
   "main": "electron/main.js",
@@ -61,11 +61,22 @@
     },
     "mac": {
       "target": "dmg",
-      "icon": "build/icon.png"
+      "icon": "build/icon.png",
+      "category": "public.app-category.entertainment",
+      "artifactName": "Lumen-${version}-mac-${arch}.${ext}",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Lumen bruker mikrofonen til å la bildene reagere på musikken."
+      }
     },
     "linux": {
       "target": "AppImage",
       "icon": "build/icon.png"
+    },
+    "dmg": {
+      "title": "Lumen ${version}"
     }
   },
   "dependencies": {

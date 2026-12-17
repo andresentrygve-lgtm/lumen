@@ -1,6 +1,7 @@
 // Lumen – trygg bro mellom kontrollvinduet og Electron.
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('lumen', {
+  platform: process.platform,
   displays: () => ipcRenderer.invoke('displays'),
   openOutput: (id) => ipcRenderer.invoke('output:open', id),
   closeOutput: () => ipcRenderer.invoke('output:close'),

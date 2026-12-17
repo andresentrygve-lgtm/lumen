@@ -117,6 +117,16 @@ Tips for jevnest mulig avspilling:
 2. Commit og push til `main`.
 3. GitHub Actions ser at versjonen er ny. Den bygger Windows-installasjonsprogrammet og publiserer det under Releases med taggen `v0.4.1`. Alle som har Lumen installert, får oppdateringen av seg selv.
 
+## Mac
+Last ned riktig fil fra [siste versjon](https://github.com/andresentrygve-lgtm/lumen/releases/latest):
+**Lumen-x.y.z-mac-arm64.dmg** for Mac med Apple-chip (M1 og nyere), **…-mac-x64.dmg** for Intel-Mac.
+Åpne filen og dra Lumen til Programmer.
+
+Appen er ikke signert med en Apple-utviklerkonto. Første gang sier macOS at utvikleren ikke kan bekreftes:
+gå til Systeminnstillinger → Personvern og sikkerhet og trykk «Åpne likevel». Står det at appen er «skadet»,
+kjør `xattr -cr /Applications/Lumen.app` i Terminal. Mac-versjonen oppdaterer seg ikke selv; den sier fra
+når en ny versjon er ute og lenker til nedlastingen. Mikrofontilgang spørres om første gang du bruker lyd.
+
 ## Merknader
 
 - **Video:** H.264 i .mp4 eller .mov fungerer overalt. ProRes og HEVC i .mov støttes ikke av Chromium; eksporter til H.264.

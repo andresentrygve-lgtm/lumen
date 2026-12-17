@@ -416,6 +416,7 @@ window.addEventListener('keydown', (e) => {
 // ---------- Toast ----------
 // ---------- Versjon, beta og oppdateringer ----------
 const L = window.lumen; // finnes bare i Electron-appen
+if (L?.platform === 'darwin') document.documentElement.classList.add('mac');
 let appInfo = null, upd = { state: L ? 'idle' : 'dev' };
 async function loadAppInfo() {
   const a = ctx.meta?.app || {};
@@ -429,13 +430,14 @@ function drawVersion() {
   $('#verTag').textContent = 'v' + appInfo.version;
   $('#betaTag').hidden = appInfo.channel !== 'beta';
   const t = $('#updTag');
-  t.hidden = upd.state !== 'ready';
-  t.textContent = `Ny versjon ${upd.version || ''} klar`;
+  t.hidden = upd.state !== 'ready' && upd.state !== 'manual';
+  t.textContent = upd.state === 'manual' ? `Ny versjon ${upd.version || ''}` : `Ny versjon ${upd.version || ''} klar`;
   if (popRefresh && popAnchor === $('#btnAbout')) popRefresh();
 }
 L?.onUpdate?.((u) => {
   const was = upd.state; upd = u; drawVersion();
   if (u.state === 'ready' && was !== 'ready') toast(`Lumen ${u.version} er lastet ned – installeres når du lukker programmet`);
+  if (u.state === 'manual' && was !== 'manual') toast(`Lumen ${u.version} er ute – klikk versjonsnummeret for å laste ned`);
 });
 
 function updateText() {
@@ -445,6 +447,7 @@ function updateText() {
     case 'checking': case 'idle': return 'Ser etter oppdateringer …';
     case 'current': return 'Du har nyeste versjon ✓';
     case 'downloading': return `Laster ned versjon ${upd.version} … ${pct} %<div class="bar"><i style="width:${pct}%"></i></div>`;
+    case 'manual': return `<b>Versjon ${esc(upd.version)} er ute.</b> På Mac lastes nye versjoner ned og installeres manuelt: last ned, åpne filen og dra Lumen til Programmer.`;
     case 'ready': return `<b>Versjon ${esc(upd.version)} er klar.</b> Den installeres automatisk neste gang du lukker Lumen.`;
     case 'error': return 'Fant ikke oppdateringsserveren (ingen internett?). Lumen virker som før.';
     default: return '';
@@ -460,11 +463,12 @@ $('#btnAbout').addEventListener('click', (e) => openPop(e.currentTarget, (pop) =
         <span>System</span><span>${esc(a.os || '')}</span></div>
       <div class="upbox ${upd.state === 'ready' ? 'ready' : ''}">${updateText()}</div>
       <div class="full-row">
-        ${upd.state === 'ready' ? '<button class="chip on" id="uNow">Oppdater nå</button>' : `<button class="chip" id="uCheck" ${L?.checkUpdate && upd.state !== 'dev' ? '' : 'disabled'}><i data-i="refresh"></i>Se etter oppdatering</button>`}
+        ${upd.state === 'manual' ? '<button class="chip on" id="uGet">Last ned</button>' : upd.state === 'ready' ? '<button class="chip on" id="uNow">Oppdater nå</button>' : `<button class="chip" id="uCheck" ${L?.checkUpdate && upd.state !== 'dev' ? '' : 'disabled'}><i data-i="refresh"></i>Se etter oppdatering</button>`}
         <button class="chip" id="uFb"><i data-i="chat"></i>Tilbakemelding</button>
       </div>`;
     hydrateIcons(pop);
     pop.querySelector('#uCheck')?.addEventListener('click', async () => { upd = await L.checkUpdate(); upd.state = 'checking'; draw(); });
+    pop.querySelector('#uGet')?.addEventListener('click', () => L.openExternal(upd.url));
     pop.querySelector('#uNow')?.addEventListener('click', () => {
       if (ctx.meta?.stats?.outputs && !confirm('Lumen starter på nytt, og projektoren blir svart et par sekunder. Fortsette?')) return;
       L.installUpdate();

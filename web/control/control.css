@@ -304,3 +304,7 @@ button.brand:hover, button.brand.on { background: rgba(255,255,255,.06); }
 .pop .full-row .chip { flex: 1; justify-content: center; height: 36px; }
 .save-state { white-space: nowrap; }
 .pop .full-row .chip { white-space: nowrap; }
+
+/* Mac: plass til vindusknappene, og topplinjen kan brukes til å flytte vinduet */
+.mac .topbar { padding-left: 80px; -webkit-app-region: drag; }
+.mac .topbar button, .mac .topbar input, .mac .topbar .seg, .mac .topbar .group, .mac .topbar .proj { -webkit-app-region: no-drag; }

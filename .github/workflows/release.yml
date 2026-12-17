@@ -1,5 +1,6 @@
-# Bygger Windows-installasjonsprogrammet og publiserer det som en GitHub-release.
-# Lumen-appene som er installert, finner den nye versjonen selv og oppdaterer seg.
+# Bygger Lumen for Windows og Mac og publiserer alt som én GitHub-release.
+# Windows-appene som er installert, finner den nye versjonen selv og oppdaterer seg.
+# Mac-appen sier fra om ny versjon og lenker til nedlastingen (den er ikke signert av Apple).
 # Start: øk «version» i package.json og push til main. Finnes versjonen fra før, hoppes bygget over.
 name: Bygg og publiser Lumen
 
@@ -13,19 +14,15 @@ permissions:
   contents: write
 
 jobs:
-  windows:
-    runs-on: windows-latest
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      skip: ${{ steps.check.outputs.skip }}
     steps:
       - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-
       - name: Finnes denne versjonen allerede?
         id: check
-        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -36,28 +33,78 @@ jobs:
             echo "skip=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - if: steps.check.outputs.skip != 'true'
-        run: npm ci
-
+  windows:
+    needs: check
+    if: needs.check.outputs.skip != 'true'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
       - name: Bygg installasjonsprogrammet
-        if: steps.check.outputs.skip != 'true'
         run: npx electron-builder --win --x64 --publish never
-
-      - name: Publiser release (installasjonsprogram + oppdateringsinfo)
-        if: steps.check.outputs.skip != 'true'
+      - name: Sjekk filene
         shell: bash
+        run: |
+          ls -la dist
+          test -f dist/latest.yml || { echo "latest.yml mangler"; exit 1; }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            dist/Lumen-Setup-*.exe
+            dist/Lumen-Setup-*.exe.blockmap
+            dist/latest.yml
+
+  mac:
+    needs: check
+    if: needs.check.outputs.skip != 'true'
+    runs-on: macos-latest
+    strategy:
+      matrix:
+        arch: [arm64, x64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Installer pakker (ffmpeg for ${{ matrix.arch }})
+        run: npm ci
+        env:
+          npm_config_arch: ${{ matrix.arch }}
+      - name: Bygg Mac-appen
+        run: npx electron-builder --mac dmg --${{ matrix.arch }} --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: Sjekk at ffmpeg passer til maskinen
+        run: |
+          ls -la dist
+          file dist/mac*/Lumen.app/Contents/Resources/app.asar.unpacked/node_modules/ffmpeg-static/ffmpeg || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac-${{ matrix.arch }}
+          path: dist/Lumen-*-mac-*.dmg
+
+  publish:
+    needs: [check, windows, mac]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Publiser release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          v="${{ steps.check.outputs.version }}"
-          ls -la dist
-          test -f dist/latest.yml || { echo "latest.yml mangler"; exit 1; }
-          gh release create "$v" dist/Lumen-Setup-*.exe dist/Lumen-Setup-*.exe.blockmap dist/latest.yml \
+          v="${{ needs.check.outputs.version }}"
+          ls -la out
+          gh release create "$v" out/* \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest --title "Lumen ${v#v} beta" \
-            --notes "Last ned **Lumen-Setup-${v#v}.exe** under og dobbeltklikk for å installere. Har du Lumen fra før, oppdaterer den seg selv."
+            --notes "**Windows:** last ned **Lumen-Setup-${v#v}.exe** og dobbeltklikk. Har du Lumen fra før, oppdaterer den seg selv.
 
-      - uses: actions/upload-artifact@v4
-        if: steps.check.outputs.skip != 'true'
-        with:
-          name: Lumen-Setup
-          path: dist/Lumen-Setup-*.exe
+          **Mac:** last ned **Lumen-${v#v}-mac-arm64.dmg** (Apple-chip, M1 og nyere) eller **Lumen-${v#v}-mac-x64.dmg** (Intel). Åpne filen og dra Lumen til Programmer. Første gang: Systeminnstillinger → Personvern og sikkerhet → «Åpne likevel»."
