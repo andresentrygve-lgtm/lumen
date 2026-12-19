@@ -62,11 +62,11 @@ const isMacOS = process.platform === 'darwin';
 const cmpVer = (a, b) => { const x = a.split(/[.-]/).map(Number), y = b.split(/[.-]/).map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); return 0; };
 async function checkManual() {
   try {
+    // «build»-delen av package.json tas ikke med i den ferdige appen, så GitHub-adressen ligger under «lumen».
     const pkg = JSON.parse(fs.readFileSync(path.join(app.getAppPath(), 'package.json'), 'utf8'));
-    const pub = pkg.build?.publish?.[0];
-    if (!pub) return;
+    const repo = pkg.lumen?.updateRepo || 'andresentrygve-lgtm/lumen';
     Object.assign(update, { state: 'checking', error: null }); sendUpdate();
-    const r = await net.fetch(`https://api.github.com/repos/${pub.owner}/${pub.repo}/releases/latest`, { headers: { 'User-Agent': 'Lumen', Accept: 'application/vnd.github+json' } });
+    const r = await net.fetch(`https://api.github.com/repos/${repo}/releases/latest`, { headers: { 'User-Agent': 'Lumen', Accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(20000) });
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const rel = await r.json();
     const v = String(rel.tag_name || '').replace(/^v/, '');

@@ -1,7 +1,7 @@
 {
   "name": "lumen",
   "productName": "Lumen",
-  "version": "0.4.3",
+  "version": "0.4.4",
   "description": "Lumen – projeksjonsmapping for konserter",
   "type": "module",
   "main": "electron/main.js",
@@ -94,6 +94,7 @@
   },
   "lumen": {
     "channel": "beta",
+    "updateRepo": "andresentrygve-lgtm/lumen",
     "feedbackEmail": "andresentrygve@gmail.com"
   }
 }
