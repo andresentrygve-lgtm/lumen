@@ -39,10 +39,17 @@ export const PALETTES = {
 
 export const SURFACE_TYPES = { quad: 'Firkant', poly: 'Polygon', mesh: 'Mesh' };
 
+// Tekst på en flate, f.eks. «VIPS: 123456». Bakgrunnen er gjennomsiktig, så teksten kan ligge over en annen flate.
+export const TEXT_DEFAULTS = {
+  text: 'VIPS: 123456', textColor: '#ffffff', textBg: '#000000', textBgOn: false,
+  textSize: 0.8, textWeight: 'bold', textFont: 'sans', textAlign: 'center', textGlow: 0.3,
+};
+
 export function defaultContent() {
   return {
     kind: 'shader', color: '#ffffff', mediaId: null, fit: 'fill', loop: true, speed: 1,
     shader: 'smoke', palette: 'nordlys', params: { speed: 0.5, scale: 0.5, intensity: 0.7 }, audio: 0,
+    ...TEXT_DEFAULTS,
   };
 }
 

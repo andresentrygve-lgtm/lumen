@@ -1,7 +1,7 @@
 {
   "name": "lumen",
   "productName": "Lumen",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "description": "Lumen – projeksjonsmapping for konserter",
   "type": "module",
   "main": "electron/main.js",

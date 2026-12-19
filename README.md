@@ -88,6 +88,12 @@ web/mobile/          Mobil fjernkontroll (ren nettside, ingen installasjon)
 - **Masker** er polygoner i flatens uv-rom, rendret til en alfatekstur.
 - Generatorene rendres til egne teksturer med adaptiv oppløsning: utgangen senker kvaliteten automatisk hvis bildefrekvensen faller under 60 fps. Forhåndsvisningen begrenses til 30 fps når en utgang er åpen.
 
+## Tekst på flaten
+Velg en flate og trykk **Tekst** under Innhold, f.eks. for «VIPS: 123 456». Enter gir ny linje,
+og teksten tilpasses flaten automatisk. Velg skrift (moderne/klassisk), tykkelse, justering, størrelse,
+glød, farge og eventuelt bakgrunn. Uten bakgrunn kan tekstflaten ligge oppå en annen flate med
+generator eller video – legg den øverst i listen over flater. Teksten lagres i cues som alt annet innhold.
+
 ## Video
 
 Lumen sjekker alle videoer du legger inn. Videoer som er tunge å spille av, gjøres automatisk om til lett H.264 i projektorens oppløsning (vanligvis 1920×1080). Det gjelder:

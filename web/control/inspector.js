@@ -1,5 +1,5 @@
 // Lumen – inspektør for valgt flate: innhold, generatorer, media, geometri og masker.
-import { GENERATORS, PALETTES, SURFACE_TYPES, MASK_SHAPES } from '/shared/model.js';
+import { GENERATORS, PALETTES, SURFACE_TYPES, MASK_SHAPES, TEXT_DEFAULTS } from '/shared/model.js';
 import { ICONS, hydrateIcons } from '/web/common/icons.js';
 import { validateShader } from '/web/common/renderer.js';
 import { uid } from '/shared/model.js';
@@ -34,6 +34,7 @@ export function contentLabel(c, media, custom = []) {
   if (c.kind === 'shader') return `${GENERATORS.find((g) => g.id === c.shader)?.name || (custom.find((x) => x.id === c.shader) ? '✦ ' + custom.find((x) => x.id === c.shader).name : 'Generator')} · ${PALETTES[c.palette]?.name || ''}`;
   if (c.kind === 'media') return media.find((m) => m.id === c.mediaId)?.name || 'Media (ingen valgt)';
   if (c.kind === 'color') return `Farge ${c.color}`;
+  if (c.kind === 'text') return `Tekst: ${String(c.text ?? '').split('\n')[0].slice(0, 40)}`;
   return 'Testbilde';
 }
 
@@ -60,7 +61,7 @@ export function createInspector(ctx) {
       return;
     }
     const c = s.content;
-    const kinds = [['shader', 'Generator'], ['media', 'Media'], ['color', 'Farge'], ['test', 'Testbilde']];
+    const kinds = [['shader', 'Generator'], ['media', 'Media'], ['text', 'Tekst'], ['color', 'Farge'], ['test', 'Testbilde']];
     let content = '';
     if (c.kind === 'shader') {
       content = `
@@ -86,6 +87,20 @@ export function createInspector(ctx) {
         <div class="row2"><label>Tilpasning</label><div class="ctl"><div class="seg full" data-b="content.fit" data-choice style="flex:1"><button data-val="fill">Fyll</button><button data-val="fit">Tilpass</button><button data-val="stretch">Strekk</button></div></div></div>
         <div class="row2"><label>Loop</label><div class="ctl">${sw('content.loop')}</div></div>
         ${range('Hastighet', 'content.speed', 0.1, 2, 0.05, 'x')}`;
+    } else if (c.kind === 'text') {
+      const tsw = ['#ffffff', '#fff4e0', '#ffd400', '#f5c451', '#ff3b4f', '#34d399', '#22d3ee', '#000000'];
+      content = `
+        <textarea class="text-in" data-b="content.text" rows="3" spellcheck="false" placeholder="Skriv teksten her, f.eks. VIPS: 123456"></textarea>
+        <p class="muted" style="margin:6px 0 12px">Enter gir ny linje. Teksten tilpasses flaten automatisk.</p>
+        <div class="row2"><label>Skrift</label><div class="ctl"><div class="seg full" data-b="content.textFont" data-choice style="flex:1"><button data-val="sans">Moderne</button><button data-val="serif">Klassisk</button></div></div></div>
+        <div class="row2"><label>Tykkelse</label><div class="ctl"><div class="seg full" data-b="content.textWeight" data-choice style="flex:1"><button data-val="normal">Normal</button><button data-val="bold">Fet</button></div></div></div>
+        <div class="row2"><label>Justering</label><div class="ctl"><div class="seg full" data-b="content.textAlign" data-choice style="flex:1"><button data-val="left">Venstre</button><button data-val="center">Midten</button><button data-val="right">Høyre</button></div></div></div>
+        ${range('Størrelse', 'content.textSize', 0.1, 1, 0.01)}
+        ${range('Glød', 'content.textGlow', 0, 1, 0.01)}
+        <div class="row2"><label>Tekstfarge</label><div class="ctl"><input type="color" data-b="content.textColor"><span class="val mono" style="width:auto"></span></div></div>
+        <div class="swatches">${tsw.map((x) => `<div class="swatch" data-color="${x}" data-path="content.textColor" style="background:${x}" title="${x}"></div>`).join('')}</div>
+        <div class="row2" style="margin-top:12px"><label>Bakgrunn</label><div class="ctl">${sw('content.textBgOn')}<input type="color" data-b="content.textBg" style="margin-left:10px"><span class="val mono" style="width:auto"></span></div></div>
+        <p class="muted">Uten bakgrunn er teksten gjennomsiktig rundt bokstavene, så den kan ligge oppå en annen flate (legg tekstflaten øverst i listen).</p>`;
     } else if (c.kind === 'color') {
       const sws = ['#ffffff', '#fff4e0', '#ffd9a8', '#ff3b4f', '#ff8a00', '#ffd400', '#34d399', '#22d3ee', '#3b82f6', '#8b5cf6', '#f472b6', '#000000'];
       content = `<div class="row2"><label>Farge</label><div class="ctl"><input type="color" data-b="content.color"><span class="val mono" style="width:auto"></span></div></div>
@@ -282,6 +297,11 @@ export function createInspector(ctx) {
     if (choice) {
       const grp = choice.closest('[data-choice]');
       let v = choice.dataset.val;
+      if (grp.dataset.b === 'content.kind' && v === 'text' && s.content.text == null) {
+        const miss = Object.fromEntries(Object.entries(TEXT_DEFAULTS).filter(([k]) => s.content[k] == null));
+        ctx.act({ type: 'surface.update', sid: s.id, patch: { content: { ...miss, kind: 'text' } } });
+        return;
+      }
       if (grp.dataset.b === 'content.kind' && v === 'media' && !s.content.mediaId && ctx.project.media.length) {
         ctx.act({ type: 'surface.update', sid: s.id, patch: { content: { kind: 'media', mediaId: ctx.project.media.at(-1).id } } });
         return;
@@ -290,7 +310,7 @@ export function createInspector(ctx) {
       return;
     }
     const swc = e.target.closest('[data-color]');
-    if (swc) return patch('content.color', swc.dataset.color);
+    if (swc) return patch(swc.dataset.path || 'content.color', swc.dataset.color);
     const d = e.target.closest('[data-do]')?.dataset.do;
     if (d === 'duplicate') ctx.act({ type: 'surface.duplicate', sid: s.id });
     if (d === 'lock') ctx.act({ type: 'surface.update', sid: s.id, patch: { locked: !s.locked } });

@@ -1,6 +1,6 @@
 // Lumen – WebGL2-renderer. Felles for prosjektorutgang og forhåndsvisning i kontrollvinduet.
 import { homography, UNIT, meshMap, triangulate, bbox, surfaceAspect, surfaceMap, surfaceOutline } from '/shared/geometry.js';
-import { PALETTES } from '/shared/model.js';
+import { PALETTES, TEXT_DEFAULTS } from '/shared/model.js';
 import { generatorSource } from './shaders.js';
 
 const VS_FULL = `#version 300 es
@@ -24,11 +24,13 @@ vec4 samp(sampler2D t, vec4 x, vec2 uv) {
   if (x.z > 0.5 && (q.x < 0.0 || q.x > 1.0 || q.y < 0.0 || q.y > 1.0)) return vec4(0.0);
   return texture(t, q);
 }
+// x.w = 1: teksturen er allerede forhåndsmultiplisert med alfa (bilder og tekst)
+vec4 pm(vec4 c, float p) { return p > 0.5 ? c : vec4(c.rgb * c.a, c.a); }
 void main() {
-  vec4 c = mix(samp(u_b, u_xb, v_uv), samp(u_a, u_xa, v_uv), u_mix);
+  vec4 c = mix(pm(samp(u_b, u_xb, v_uv), u_xb.w), pm(samp(u_a, u_xa, v_uv), u_xa.w), u_mix);
   float m = u_hasMask > 0.5 ? texture(u_mask, v_uv).r : 1.0;
-  float a = c.a * u_opacity * m;
-  o = vec4(c.rgb * a * u_master, a);
+  float k = u_opacity * m;
+  o = vec4(c.rgb * k * u_master, c.a * k);
 }`;
 
 const VS_LINE = `#version 300 es
@@ -40,6 +42,48 @@ precision mediump float; uniform vec4 u_color; out vec4 o; void main(){ o = vec4
 function hexToRgb(h) {
   const n = parseInt(h.replace('#', ''), 16);
   return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255];
+}
+
+// ---------- Tekst ----------
+// Inter følger med appen (virker uten nett); serif bruker maskinens egne skrifter.
+const fontState = { ready: 0 };
+function loadFonts() {
+  if (fontState.loading || typeof FontFace === 'undefined') return;
+  fontState.loading = true;
+  const faces = [
+    new FontFace('LumenSans', "url('/fonts/inter-latin-wght-normal.woff2') format('woff2')", { weight: '100 900', unicodeRange: 'U+0000-00FF, U+2000-206F, U+20AC, U+2122' }),
+    new FontFace('LumenSans', "url('/fonts/inter-latin-ext-wght-normal.woff2') format('woff2')", { weight: '100 900', unicodeRange: 'U+0100-02AF, U+1E00-1EFF' }),
+  ];
+  Promise.all(faces.map((f) => f.load().then((x) => document.fonts.add(x)).catch(() => {}))).then(() => { fontState.ready++; });
+}
+const FONTS = {
+  sans: "LumenSans, 'Segoe UI', -apple-system, 'Helvetica Neue', Arial, sans-serif",
+  serif: "Georgia, 'Times New Roman', Times, serif",
+};
+export function drawText(g, c, w, h) {
+  g.clearRect(0, 0, w, h);
+  if (c.textBgOn) { g.fillStyle = c.textBg; g.fillRect(0, 0, w, h); }
+  const lines = String(c.text ?? '').split('\n');
+  if (!lines.some((l) => l.trim())) return;
+  const family = FONTS[c.textFont] || FONTS.sans, weight = c.textWeight === 'normal' ? 400 : 700;
+  const lh = 1.2, pad = Math.min(w, h) * 0.06 + Math.min(w, h) * 0.08 * (c.textGlow || 0);
+  g.font = `${weight} 100px ${family}`;
+  const widest = Math.max(1, ...lines.map((l) => g.measureText(l).width));
+  const fit = Math.min(((w - 2 * pad) / widest) * 100, (h - 2 * pad) / (lines.length * lh));
+  const fs = Math.max(4, fit * Math.max(0.05, Math.min(1, c.textSize ?? 0.8)));
+  g.font = `${weight} ${fs}px ${family}`;
+  g.fillStyle = c.textColor || '#ffffff';
+  g.textBaseline = 'middle';
+  const align = c.textAlign || 'center';
+  g.textAlign = align;
+  const x = align === 'left' ? pad : align === 'right' ? w - pad : w / 2;
+  const y0 = h / 2 - ((lines.length - 1) * fs * lh) / 2;
+  const draw = () => lines.forEach((l, i) => g.fillText(l, x, y0 + i * fs * lh));
+  if (c.textGlow > 0) {
+    g.save(); g.shadowColor = c.textColor || '#ffffff'; g.shadowBlur = fs * 0.5 * c.textGlow;
+    g.globalAlpha = Math.min(1, c.textGlow * 1.5); draw(); draw(); g.restore();
+  }
+  draw();
 }
 
 export class Renderer {
@@ -64,6 +108,7 @@ export class Renderer {
     this.quality = 1;
     this.lastT = performance.now();
     this._initGL();
+    loadFonts();
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; });
     canvas.addEventListener('webglcontextrestored', () => { location.reload(); });
   }
@@ -166,6 +211,7 @@ export class Renderer {
   }
   _freeLayer(L) {
     this._freeVideo(L);
+    if (L.textTex) { this.gl.deleteTexture(L.textTex); L.textTex = null; }
     if (L.fbo) { this.gl.deleteFramebuffer(L.fbo.fb); this.gl.deleteTexture(L.fbo.tex); L.fbo = null; }
   }
   _video(media) {
@@ -229,6 +275,7 @@ export class Renderer {
     else if (calib === 'white') c = { kind: 'color', color: '#ffffff' };
     else if (calib === 'outline') c = { kind: 'color', color: '#000000' };
     if (c.kind === 'color') return { tex: this._color(c.color), xf: [1, 1, 0, 0] };
+    if (c.kind === 'text') return { tex: this._text(L, s, aspect), xf: [1, 1, 0, 0], pm: true };
     if (c.kind === 'media') {
       const media = this.project.media.find((m) => m.id === c.mediaId);
       if (!media) return { tex: this.blank, xf: [1, 1, 0, 0] };
@@ -252,6 +299,7 @@ export class Renderer {
         tex = V.tex; w = v.videoWidth || media.w || 16; h = v.videoHeight || media.h || 9;
       } else {
         const im = this._image(media); tex = im.ok ? im.tex : this.blank; w = im.w; h = im.h;
+        return { tex, xf: fitXf(c.fit, w / h, aspect), pm: true };
       }
       return { tex, xf: fitXf(c.fit, w / h, aspect) };
     }
@@ -289,6 +337,27 @@ export class Renderer {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     return { tex: L.fbo.tex, xf: [1, 1, 0, 0] };
+  }
+
+  // Tekst tegnes med Canvas 2D og lastes opp som tekstur – bare på nytt når teksten,
+  // stilen eller flatens størrelse endres.
+  _text(L, s, aspect) {
+    const gl = this.gl, c = { ...TEXT_DEFAULTS, ...L.content };
+    const longSide = Math.min(2048, Math.max(256, Math.ceil(this._surfacePx(s) / 128) * 128));
+    const w = Math.round(aspect >= 1 ? longSide : longSide * aspect), h = Math.round(aspect >= 1 ? longSide / aspect : longSide);
+    const key = `${L.key}|${w}x${h}|${fontState.ready}`;
+    if (L.textTex && L.textKey === key) return L.textTex;
+    L.textKey = key;
+    const cv = L.textCv || (L.textCv = document.createElement('canvas'));
+    cv.width = w; cv.height = h;
+    drawText(cv.getContext('2d'), c, w, h);
+    if (!L.textTex) { L.textTex = gl.createTexture(); }
+    gl.bindTexture(gl.TEXTURE_2D, L.textTex);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cv);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.generateMipmap(gl.TEXTURE_2D); this._texParams(true);
+    return L.textTex;
   }
 
   _surfacePx(s) {
@@ -450,8 +519,8 @@ export class Renderer {
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, B.tex); gl.uniform1i(P.u.u_b, 1);
       gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, mask || this.white); gl.uniform1i(P.u.u_mask, 2);
       gl.activeTexture(gl.TEXTURE0);
-      gl.uniform4f(P.u.u_xa, ...A.xf.slice(0, 2), A.xf[2], 0);
-      gl.uniform4f(P.u.u_xb, ...B.xf.slice(0, 2), B.xf[2], 0);
+      gl.uniform4f(P.u.u_xa, A.xf[0], A.xf[1], A.xf[2], A.pm ? 1 : 0);
+      gl.uniform4f(P.u.u_xb, B.xf[0], B.xf[1], B.xf[2], B.pm ? 1 : 0);
       gl.uniform1f(P.u.u_mix, st.prev ? ease(mixT) : 1);
       gl.uniform1f(P.u.u_opacity, op);
       gl.uniform1f(P.u.u_hasMask, mask ? 1 : 0);
